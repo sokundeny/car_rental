@@ -1,0 +1,26 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "car-rental-799ed",
+          "appId": "1:373446525806:android:96943c94ee27fdbea3b77f",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "car-rental-799ed",
+          "configurations": {
+            "android": "1:373446525806:android:96943c94ee27fdbea3b77f",
+            "ios": "1:373446525806:ios:465e6aecdef30b23a3b77f",
+            "web": "1:373446525806:web:cd594980a59b9182a3b77f"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

@@ -1,0 +1,90 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isMe(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admins are added by hand in the Firebase console, never from the app.
+    match /admins/{uid} {
+      allow get: if isMe(uid);
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isMe(uid);
+    }
+
+    match /cars/{carId} {
+      function validPrice() {
+        return request.resource.data.pricePerDay is number
+          && request.resource.data.pricePerDay > 0;
+      }
+
+      allow read: if signedIn();
+
+      // Owners manage their own cars, but cannot give them ratings, mark them
+      // as popular, or hand them to somebody else.
+      allow create: if isAdmin()
+        || (isMe(request.resource.data.ownerId)
+          && validPrice()
+          && request.resource.data.rating == 0
+          && request.resource.data.reviews == 0
+          && request.resource.data.popular == false);
+      allow update: if isAdmin()
+        || (isMe(resource.data.get('ownerId', ''))
+          && validPrice()
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['ownerId', 'rating', 'reviews', 'popular']));
+      allow delete: if isAdmin() || isMe(resource.data.get('ownerId', ''));
+    }
+
+    match /bookings/{bookingId} {
+      function car() {
+        return get(/databases/$(database)/documents/cars/$(request.resource.data.carId)).data;
+      }
+      function onlyStatusChanges() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      }
+      function newStatus() {
+        return request.resource.data.status;
+      }
+
+      allow read: if isMe(resource.data.userId)
+        || isMe(resource.data.get('ownerId', ''))
+        || isAdmin();
+
+      // Price and owner must match the car, so a modified app cannot fake them.
+      allow create: if isMe(request.resource.data.userId)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.start is timestamp
+        && request.resource.data.end is timestamp
+        && request.resource.data.end >= request.resource.data.start
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.customerEmail == request.auth.token.get('email', '')
+        && request.resource.data.pricePerDay == car().pricePerDay
+        && request.resource.data.ownerId == car().get('ownerId', '')
+        && request.resource.data.ownerId != request.auth.uid;
+
+      // Customers can cancel. Owners can confirm a pending request or cancel.
+      // A cancelled booking stays cancelled.
+      allow update: if isAdmin()
+        || (onlyStatusChanges()
+          && resource.data.status != 'cancelled'
+          && ((isMe(resource.data.userId) && newStatus() == 'cancelled')
+            || (isMe(resource.data.get('ownerId', ''))
+              && (newStatus() == 'cancelled'
+                || (newStatus() == 'confirmed' && resource.data.status == 'pending')))));
+
+      allow delete: if isAdmin();
+    }
+  }
+}
