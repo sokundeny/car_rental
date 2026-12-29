@@ -86,5 +86,61 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
     }
+
+    // Chat ids are customerId_ownerId_carId. Only those two people can read or
+    // write a chat, not even admins.
+    match /chats/{chatId} {
+      function isMember() {
+        return signedIn() && request.auth.uid in chatId.split('_')[0:2];
+      }
+      function validLast() {
+        return request.resource.data.lastSenderId == request.auth.uid
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0
+          && request.resource.data.lastMessage.size() <= 4000
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.unreadBy in request.resource.data.members
+          && request.resource.data.unreadBy != request.auth.uid;
+      }
+      function validNewChat() {
+        let chat = request.resource.data;
+        let car = get(/databases/$(database)/documents/cars/$(chat.carId)).data;
+        return chatId == chat.customerId + '_' + chat.ownerId + '_' + chat.carId
+          && chat.members == [chat.customerId, chat.ownerId]
+          && chat.ownerId == car.ownerId
+          && chat.ownerId != chat.customerId
+          && chat.carName == car.name;
+      }
+
+      // By id, because a chat is looked up before its first message.
+      allow get: if isMember();
+      allow list: if signedIn() && request.auth.uid in resource.data.members;
+
+      // Customers start a chat, with the real owner of the car.
+      allow create: if isMe(request.resource.data.customerId)
+        && validNewChat()
+        && validLast();
+      // Members send messages, or clear their own unread mark.
+      allow update: if isMember()
+        && ((validLast()
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['lastMessage', 'lastSenderId', 'updatedAt', 'unreadBy']))
+          || (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['unreadBy'])
+            && resource.data.unreadBy == request.auth.uid
+            && request.resource.data.unreadBy == ''));
+
+      match /messages/{messageId} {
+        allow read: if isMember();
+        allow create: if isMember()
+          && existsAfter(/databases/$(database)/documents/chats/$(chatId))
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.sentAt == request.time;
+      }
+    }
   }
 }

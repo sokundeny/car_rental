@@ -28,6 +28,8 @@ class DemoBackend implements Backend {
   final _bookings = _Value<List<Booking>>(const []);
   final _accounts = {demoOwner.id: demoOwner, demoAdmin.id: demoAdmin};
   final _prefs = {demoOwner.id: _Value(const UserPrefs(role: UserRole.owner))};
+  final _chats = _Value<List<Chat>>(const []);
+  final _messages = <String, _Value<List<ChatMessage>>>{};
   int _nextId = 1;
 
   _Value<UserPrefs> _prefsOf(String id) =>
@@ -120,6 +122,39 @@ class DemoBackend implements Backend {
         for (final b in _bookings.value)
           b.id == bookingId ? b.copyWith(status: status) : b,
       ];
+
+  _Value<List<ChatMessage>> _messagesOf(String chatId) =>
+      _messages.putIfAbsent(chatId, () => _Value(const []));
+
+  @override
+  Stream<List<Chat>> chats(String userId) => _chats.stream.map(
+    (all) => all.where((c) => c.hasMember(userId)).toList(),
+  );
+
+  @override
+  Stream<List<ChatMessage>> messages(String chatId) =>
+      _messagesOf(chatId).stream;
+
+  @override
+  Future<void> sendMessage(Chat chat, String senderId, String text) async {
+    final message = ChatMessage(
+      senderId: senderId,
+      text: text,
+      sentAt: DateTime.now(),
+    );
+    final messages = _messagesOf(chat.id);
+    messages.value = [message, ...messages.value];
+    _chats.value = [
+      chat.withLast(message),
+      for (final c in _chats.value)
+        if (c.id != chat.id) c,
+    ];
+  }
+
+  @override
+  Future<void> markChatRead(String chatId) async => _chats.value = [
+    for (final c in _chats.value) c.id == chatId ? c.asRead() : c,
+  ];
 
   @override
   Future<bool> isAdmin(String userId) async => userId == demoAdmin.id;

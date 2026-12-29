@@ -23,6 +23,12 @@ class AppState extends ChangeNotifier {
   List<Booking> requests = const [];
 
   /// Null while loading.
+  List<Chat>? chats;
+
+  /// Kept apart from [error] so a chat problem does not affect other screens.
+  bool chatsFailed = false;
+
+  /// Null while loading.
   List<Car>? cars;
   String? error;
 
@@ -30,6 +36,10 @@ class AppState extends ChangeNotifier {
   final List<StreamSubscription<Object?>> _dataSubs = [];
   StreamSubscription<List<Booking>>? _requestSub;
   bool _prefsLoaded = false;
+
+  /// Chats with a message this user has not opened yet.
+  int get unreadChats =>
+      (chats ?? const <Chat>[]).where((c) => c.unreadBy == user?.id).length;
 
   bool get isOwner => prefs.role == UserRole.owner;
 
@@ -58,6 +68,8 @@ class AppState extends ChangeNotifier {
     _requestSub = null;
     _prefsLoaded = false;
     cars = null;
+    chats = null;
+    chatsFailed = false;
     bookings = const [];
     requests = const [];
     prefs = const UserPrefs();
@@ -83,6 +95,20 @@ class AppState extends ChangeNotifier {
         bookings = v;
         notifyListeners();
       }, onError: _onError),
+      backend
+          .chats(id)
+          .listen(
+            (v) {
+              chats = v;
+              chatsFailed = false;
+              notifyListeners();
+            },
+            onError: (Object e) {
+              debugPrint('Could not load chats: $e');
+              chatsFailed = true;
+              notifyListeners();
+            },
+          ),
     ]);
     unawaited(_checkAdmin(id));
   }

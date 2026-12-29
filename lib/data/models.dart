@@ -210,6 +210,108 @@ class Booking {
   );
 }
 
+/// A conversation between a customer and an owner about one car.
+class Chat {
+  const Chat({
+    required this.customerId,
+    required this.customerName,
+    required this.ownerId,
+    required this.ownerName,
+    required this.carId,
+    required this.carName,
+    required this.carImage,
+    this.lastMessage = '',
+    this.lastSenderId = '',
+    this.unreadBy = '',
+    this.updatedAt,
+  });
+
+  /// The chat [customer] has about [car]. It is stored on the first message.
+  Chat.about(Car car, AppUser customer)
+    : this(
+        customerId: customer.id,
+        customerName: customer.name,
+        ownerId: car.ownerId,
+        ownerName: car.ownerName,
+        carId: car.id,
+        carName: car.name,
+        carImage: car.image,
+      );
+
+  final String customerId;
+  final String customerName;
+  final String ownerId;
+  final String ownerName;
+  final String carId;
+  final String carName;
+  final String carImage;
+  final String lastMessage;
+  final String lastSenderId;
+
+  /// The member who has not opened the latest message yet, or empty.
+  final String unreadBy;
+  final DateTime? updatedAt;
+
+  /// Built from its parts so the same people and car always share one chat.
+  /// The Firestore rules read the two members from it.
+  String get id => '${customerId}_${ownerId}_$carId';
+
+  bool hasMember(String userId) => userId == customerId || userId == ownerId;
+
+  String otherId(String userId) => userId == customerId ? ownerId : customerId;
+
+  String otherName(String userId) {
+    final name = userId == customerId ? ownerName : customerName;
+    if (name.isNotEmpty) return name;
+    return userId == customerId ? 'Owner' : 'Customer';
+  }
+
+  Chat withLast(ChatMessage message) => _copy(
+    lastMessage: message.text,
+    lastSenderId: message.senderId,
+    unreadBy: otherId(message.senderId),
+    updatedAt: message.sentAt,
+  );
+
+  Chat asRead() => _copy(
+    lastMessage: lastMessage,
+    lastSenderId: lastSenderId,
+    unreadBy: '',
+    updatedAt: updatedAt,
+  );
+
+  Chat _copy({
+    required String lastMessage,
+    required String lastSenderId,
+    required String unreadBy,
+    required DateTime? updatedAt,
+  }) => Chat(
+    customerId: customerId,
+    customerName: customerName,
+    ownerId: ownerId,
+    ownerName: ownerName,
+    carId: carId,
+    carName: carName,
+    carImage: carImage,
+    lastMessage: lastMessage,
+    lastSenderId: lastSenderId,
+    unreadBy: unreadBy,
+    updatedAt: updatedAt,
+  );
+}
+
+class ChatMessage {
+  const ChatMessage({
+    required this.senderId,
+    required this.text,
+    required this.sentAt,
+  });
+
+  final String senderId;
+  final String text;
+  final DateTime sentAt;
+}
+
 /// Days charged between two dates. Same-day rentals count as one day.
 /// Uses UTC so a daylight-saving change cannot drop a day.
 int rentalDays(DateTime start, DateTime end) {

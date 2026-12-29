@@ -9,7 +9,8 @@ import 'sample_cars.dart';
 
 /// Firebase Authentication + Cloud Firestore.
 ///
-/// Collections: `cars`, `bookings`, `users/{uid}`, `admins/{uid}`.
+/// Collections: `cars`, `bookings`, `chats/{id}/messages`, `users/{uid}`,
+/// `admins/{uid}`.
 class FirebaseBackend implements Backend {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
@@ -165,6 +166,94 @@ class FirebaseBackend implements Backend {
           'status': status.name,
         }),
       );
+
+  // Sorted here rather than with orderBy so no composite index is needed.
+  @override
+  Stream<List<Chat>> chats(String userId) => _db
+      .collection('chats')
+      .where('members', arrayContains: userId)
+      .snapshots()
+      .map(
+        (s) =>
+            [for (final d in s.docs) _chat(d.data())]
+              ..sort((a, b) => b.updatedAt!.compareTo(a.updatedAt!)),
+      );
+
+  @override
+  Stream<List<ChatMessage>> messages(String chatId) => _db
+      .collection('chats')
+      .doc(chatId)
+      .collection('messages')
+      .orderBy('sentAt', descending: true)
+      .snapshots()
+      .map(
+        (s) => [
+          for (final d in s.docs)
+            ChatMessage(
+              senderId: d['senderId'] as String,
+              text: d['text'] as String,
+              sentAt: _time(d['sentAt']),
+            ),
+        ],
+      );
+
+  // A transaction, so a message is never stored without its chat.
+  @override
+  Future<void> sendMessage(Chat chat, String senderId, String text) => _guard(
+    () => _db.runTransaction((tx) async {
+      final ref = _db.collection('chats').doc(chat.id);
+      final exists = (await tx.get(ref)).exists;
+      final last = {
+        'lastMessage': text,
+        'lastSenderId': senderId,
+        'unreadBy': chat.otherId(senderId),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (exists) {
+        tx.update(ref, last);
+      } else {
+        tx.set(ref, {
+          'members': [chat.customerId, chat.ownerId],
+          'customerId': chat.customerId,
+          'customerName': chat.customerName,
+          'ownerId': chat.ownerId,
+          'ownerName': chat.ownerName,
+          'carId': chat.carId,
+          'carName': chat.carName,
+          'carImage': chat.carImage,
+          ...last,
+        });
+      }
+      tx.set(ref.collection('messages').doc(), {
+        'senderId': senderId,
+        'text': text,
+        'sentAt': FieldValue.serverTimestamp(),
+      });
+    }),
+  );
+
+  @override
+  Future<void> markChatRead(String chatId) => _guard(
+    () => _db.collection('chats').doc(chatId).update({'unreadBy': ''}),
+  );
+
+  Chat _chat(Map<String, dynamic> m) => Chat(
+    customerId: m['customerId'] as String,
+    customerName: m['customerName'] as String? ?? '',
+    ownerId: m['ownerId'] as String,
+    ownerName: m['ownerName'] as String? ?? '',
+    carId: m['carId'] as String,
+    carName: m['carName'] as String? ?? '',
+    carImage: m['carImage'] as String? ?? '',
+    lastMessage: m['lastMessage'] as String? ?? '',
+    lastSenderId: m['lastSenderId'] as String? ?? '',
+    unreadBy: m['unreadBy'] as String? ?? '',
+    updatedAt: _time(m['updatedAt']),
+  );
+
+  /// Server times are null until the server has set them.
+  DateTime _time(Object? value) =>
+      value is Timestamp ? value.toDate() : DateTime.now();
 
   @override
   Future<bool> isAdmin(String userId) async =>

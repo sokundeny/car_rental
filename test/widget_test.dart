@@ -221,6 +221,77 @@ void main() {
     expect(find.text('Car name'), findsOneWidget);
   });
 
+  testWidgets('customer and owner chat about a car', (tester) async {
+    final state = await _start(tester, size: const Size(320, 568));
+    Future<void> send(String message) async {
+      await tester.enterText(find.byKey(const Key('message-input')), message);
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+    }
+
+    await _login(tester);
+    final car = state.cars!.firstWhere((c) => c.id == 'lamborghini-revuelto');
+    await tester.ensureVisible(find.text(car.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(car.name));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Message Owner'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Message Owner'));
+    await tester.pumpAndSettle();
+    await send('   ');
+    expect(state.chats, isEmpty);
+    await send('Is it free on Friday?');
+    expect(find.text('Is it free on Friday?'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Message'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You: Is it free'), findsOneWidget);
+    expect(state.unreadChats, 0);
+    await state.backend.signOut();
+    await tester.pumpAndSettle();
+
+    await _login(tester, 'owner@demo.com');
+    expect(state.unreadChats, 1);
+    expect(find.bySemanticsLabel(RegExp('1 unread')), findsWidgets);
+    await tester.tap(find.text('My Cars'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Messages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('John Doe').last);
+    await tester.pumpAndSettle();
+    expect(state.unreadChats, 0);
+    // A message that arrives while the chat is open counts as read.
+    final chat = state.chats!.single;
+    await state.backend.sendMessage(chat, 'a@b.com', 'Hello?');
+    await tester.pumpAndSettle();
+    expect(find.text('Hello?'), findsOneWidget);
+    expect(state.unreadChats, 0);
+    await send('Yes, it is.');
+    expect(find.text('Yes, it is.'), findsOneWidget);
+    expect(state.chats!.single.lastMessage, 'Yes, it is.');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await state.backend.signOut();
+    await tester.pumpAndSettle();
+
+    await _login(tester);
+    expect(state.unreadChats, 1);
+    await state.backend.signOut();
+    await tester.pumpAndSettle();
+
+    // Someone else sees none of it.
+    await _login(tester, 'other@b.com');
+    expect(state.chats, isEmpty);
+  });
+
   testWidgets('brand filter and search narrow the list', (tester) async {
     await _start(tester);
     await _login(tester);

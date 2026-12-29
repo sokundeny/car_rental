@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets/booking_tile.dart';
 import '../widgets/common.dart';
 import 'car_form_screen.dart';
+import 'chat_screens.dart';
 
 /// Owners manage their own cars and requests here. Admins manage everyone's.
 class ManageScreen extends StatelessWidget {
@@ -40,6 +41,19 @@ class ManageScreen extends StatelessWidget {
                       style: text(22, weight: semibold),
                     ),
                   ),
+                  IconButton(
+                    tooltip: 'Messages',
+                    icon: UnreadBadge(
+                      state.unreadChats,
+                      child: const Icon(Icons.forum_outlined),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ChatsScreen(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   PillButton(
                     label: 'Add Car',
                     height: 40,

@@ -173,6 +173,23 @@ class CircleButton extends StatelessWidget {
   );
 }
 
+/// Shows how many chats are unread on top of an icon.
+class UnreadBadge extends StatelessWidget {
+  const UnreadBadge(this.count, {super.key, required this.child});
+
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: count > 0,
+    backgroundColor: AppColors.danger,
+    textColor: Colors.white,
+    label: Text(count > 99 ? '99+' : '$count', semanticsLabel: '$count unread'),
+    child: child,
+  );
+}
+
 /// Centered icon, title and text for empty and error states.
 class EmptyState extends StatelessWidget {
   const EmptyState({

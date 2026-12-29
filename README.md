@@ -1,8 +1,9 @@
 # Car Rental
 
 Flutter car rental app: login and sign up, brand filters and search, car
-details, date booking, My Rents, favorites and profile. Car owners list their
-own cars and confirm requests; admins manage everything.
+details, date booking, My Rents, favorites, profile and live chat with car
+owners. Owners list their own cars and confirm requests; admins manage
+everything.
 
     flutter pub get
     flutter run -d chrome

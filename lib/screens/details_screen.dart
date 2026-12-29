@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'booking_sheet.dart';
+import 'chat_screens.dart';
 
 class DetailsScreen extends StatefulWidget {
   const DetailsScreen({super.key, required this.car});
@@ -99,6 +100,19 @@ class _DetailsScreenState extends State<DetailsScreen> {
                           ),
                       ],
                     ),
+                    if (car.ownerId.isNotEmpty && !mine && !removed) ...[
+                      const SizedBox(height: 16),
+                      PillButton(
+                        label: 'Message Owner',
+                        height: 44,
+                        color: Colors.white,
+                        borderColor: AppColors.border,
+                        icon: const Icon(Icons.forum_outlined, size: 20),
+                        textStyle: text(15, weight: medium, family: 'Inter'),
+                        onPressed: () =>
+                            openChat(context, Chat.about(car, state.user!)),
+                      ),
+                    ],
                     const SizedBox(height: 25),
                     Text('Specifications', style: text(16, weight: semibold)),
                     const SizedBox(height: 12),

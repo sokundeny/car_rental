@@ -35,6 +35,18 @@ abstract class Backend {
   Future<void> createBooking(Booking booking);
   Future<void> setBookingStatus(String bookingId, BookingStatus status);
 
+  /// Chats the user takes part in, newest first.
+  Stream<List<Chat>> chats(String userId);
+
+  /// Messages of a chat, newest first. Empty when the chat has not started.
+  Stream<List<ChatMessage>> messages(String chatId);
+
+  /// Sends a message, starting the chat if this is the first one.
+  Future<void> sendMessage(Chat chat, String senderId, String text);
+
+  /// Clears the unread mark, for the member the chat is unread by.
+  Future<void> markChatRead(String chatId);
+
   /// Admins manage all cars and bookings (see FIREBASE_SETUP.md).
   Future<bool> isAdmin(String userId);
   Future<void> uploadSampleCars(AppUser owner);
